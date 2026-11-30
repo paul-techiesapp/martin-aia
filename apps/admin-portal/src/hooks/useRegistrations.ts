@@ -86,6 +86,35 @@ export function useRegistrationCountBySlot(slotId?: string) {
   });
 }
 
+export interface RegistrationEdit {
+  invitee_name: string;
+  invitee_nric: string | null;
+  invitee_phone: string;
+  invitee_email: string | null;
+  invitee_occupation: string | null;
+}
+
+// Admin-only in-place edit of a registrant's details (e.g. adding a Dato/Datin
+// title). Admin RLS ("Admin full access to registrations") permits the update.
+export function useUpdateRegistration() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...fields }: RegistrationEdit & { id: string }) => {
+      const { error } = await supabase.from('registrations').update(fields).eq('id', id);
+      if (error) {
+        if (error.code === '23505') {
+          const field = error.message.includes('phone') ? 'phone number' : 'NRIC';
+          throw new Error(`Another registrant in this slot already uses that ${field}.`);
+        }
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['registrations'] });
+    },
+  });
+}
+
 // Admin-only hard delete of a registration via the delete_registration RPC.
 // Removes the registrant row (cascading to attendance / otp_codes / reward) so a
 // tested or erroneous person's NRIC/phone is freed and they can register again.

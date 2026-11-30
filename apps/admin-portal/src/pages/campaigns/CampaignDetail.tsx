@@ -45,12 +45,13 @@ import {
 import { format, parseISO, eachDayOfInterval, getDay } from 'date-fns';
 import { ArrowLeft, Plus, Trash2, Power, PowerOff, Mail, CalendarPlus, Monitor, Pencil } from 'lucide-react';
 import { EditSlotDialog } from './EditSlotDialog';
+import { EditRegistrationDialog } from './EditRegistrationDialog';
 import { useCampaign, useUpdateCampaignStatus, useUpdateCampaign } from '../../hooks/useCampaigns';
 import { useEmailReminders } from '../../hooks/useEmailReminders';
 import { useSlots, useCreateSlot, useDeleteSlot, useToggleSlotActive } from '../../hooks/useSlots';
 import { useRegistrationsBySlot, useDeleteRegistration } from '../../hooks/useRegistrations';
 import { CampaignStatus, getEffectiveTemplate, DEFAULT_CARD_TEMPLATE } from '@agent-system/shared-types';
-import type { CardTemplate, Slot } from '@agent-system/shared-types';
+import type { CardTemplate, Registration, Slot } from '@agent-system/shared-types';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useSystemSettings } from '../../hooks/useSystemSettings';
@@ -87,6 +88,7 @@ function SlotRow({
   const deleteRegistration = useDeleteRegistration();
   const { toast } = useToast();
   const [regToDelete, setRegToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [regToEdit, setRegToEdit] = useState<Registration | null>(null);
 
   const handleConfirmDelete = async () => {
     if (!regToDelete) return;
@@ -233,6 +235,16 @@ function SlotRow({
                             variant="ghost"
                             size="sm"
                             className="size-8 p-0"
+                            onClick={() => setRegToEdit(reg)}
+                            aria-label="Edit registration"
+                            title="Edit name / details"
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="size-8 p-0"
                             onClick={() => setRegToDelete({ id: reg.id, name: reg.invitee_name ?? '' })}
                             aria-label="Delete registration"
                           >
@@ -248,6 +260,8 @@ function SlotRow({
           </TableCell>
         </TableRow>
       )}
+
+      <EditRegistrationDialog registration={regToEdit} onClose={() => setRegToEdit(null)} />
 
       <AlertDialog open={!!regToDelete} onOpenChange={(open) => !open && setRegToDelete(null)}>
         <AlertDialogContent>

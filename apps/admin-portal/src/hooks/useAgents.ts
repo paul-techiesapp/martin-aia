@@ -113,16 +113,24 @@ export function useUpdateAgent() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Agent> & { id: string }) => {
-      const { data, error } = await supabase
-        .from('agents')
-        .update(updates)
-        .eq('id', id)
-        .select()
-        .single();
+    mutationFn: async (input: Partial<Agent> & { id: string }) => {
+      // Via the edge function, not a table update: an email change must also
+      // change the login email in auth.users, which the browser cannot write.
+      const response = await supabase.functions.invoke('update-agent', {
+        body: input,
+      });
 
-      if (error) throw error;
-      return data as Agent;
+      if (response.error) {
+        const { message, field } = await readEdgeFunctionError(
+          response.error,
+          'Failed to update unit',
+        );
+        throw new CreateAgentError(message, field as keyof CreateAgentInput | undefined);
+      }
+      if (response.data?.error) {
+        throw new CreateAgentError(response.data.error, response.data.field);
+      }
+      return response.data.agent as Agent;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
